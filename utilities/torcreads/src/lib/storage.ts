@@ -377,12 +377,12 @@ export const isAdmin = async (): Promise<boolean> => {
 
   // Master admin from env
   const masterAdmin = import.meta.env.VITE_ADMIN_EMAIL;
-  if (masterAdmin && user.discordName.toLowerCase() === masterAdmin.toLowerCase()) return true;
+  if (masterAdmin && user.discordName.trim().toLowerCase() === masterAdmin.trim().toLowerCase()) return true;
 
   // Check remote admin list
   const admins = await callSheetsAPI('getAdmins');
   if (admins && Array.isArray(admins)) {
-    return admins.some((admin: any) => admin.discord_name && admin.discord_name.toLowerCase() === user.discordName.toLowerCase());
+    return admins.some((admin: any) => admin.discord_name && admin.discord_name.trim().toLowerCase() === user.discordName.trim().toLowerCase());
   }
 
   return false;
