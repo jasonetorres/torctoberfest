@@ -6,14 +6,16 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, Star, BookOpen } from "lucide-react";
-import { getBooks, saveBook, deleteBook, getCurrentUser, type Book } from "@/lib/storage";
+import { Plus, Trash2, Star, BookOpen, CheckCircle2 } from "lucide-react";
+import { getBooks, saveBook, deleteBook, getCurrentUser, isAdmin, type Book } from "@/lib/storage";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 
 const Books = () => {
   const [books, setBooks] = useState<Book[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [admin, setAdmin] = useState(false);
   const [formData, setFormData] = useState({
     title: "",
     author: "",
@@ -21,12 +23,20 @@ const Books = () => {
     dateRead: "",
     rating: 0,
     notes: "",
+    addedBy: getCurrentUser().name,
+    isMember: false,
   });
   const { toast } = useToast();
 
   useEffect(() => {
     loadBooks();
+    checkAdmin();
   }, []);
+
+  const checkAdmin = async () => {
+    const isAdminUser = await isAdmin();
+    setAdmin(isAdminUser);
+  };
 
   const loadBooks = async () => {
     setLoading(true);
@@ -35,10 +45,10 @@ const Books = () => {
       setBooks(data);
     } catch (error) {
       console.error('Error loading books:', error);
-      toast({ 
-        title: "Error loading books", 
+      toast({
+        title: "Error loading books",
         description: "Please try refreshing the page",
-        variant: "destructive" 
+        variant: "destructive"
       });
     } finally {
       setLoading(false);
@@ -47,25 +57,34 @@ const Books = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     try {
       const newBook: Book = {
         ...formData,
-        addedBy: getCurrentUser(),
+        addedBy: formData.addedBy,
       };
-      
+
       await saveBook(newBook);
       await loadBooks();
-      
+
       setOpen(false);
-      setFormData({ title: "", author: "", coverUrl: "", dateRead: "", rating: 0, notes: "" });
+      setFormData({
+        title: "",
+        author: "",
+        coverUrl: "",
+        dateRead: "",
+        rating: 0,
+        notes: "",
+        addedBy: getCurrentUser().name,
+        isMember: false
+      });
       toast({ title: "Book added successfully!" });
     } catch (error) {
       console.error('Error saving book:', error);
-      toast({ 
-        title: "Error adding book", 
+      toast({
+        title: "Error adding book",
         description: "Please try again",
-        variant: "destructive" 
+        variant: "destructive"
       });
     }
   };
@@ -77,7 +96,7 @@ const Books = () => {
       toast({ title: "Book removed" });
     } catch (error) {
       console.error('Error deleting book:', error);
-      toast({ 
+      toast({
         title: "Error deleting book",
         description: "Please try again",
         variant: "destructive"
@@ -85,19 +104,6 @@ const Books = () => {
     }
   };
 
-  if(loading){
-    return (
-      <div className="min-h-screen bg-background">
-        <Navigation />
-        <main className="container mx-auto px-4 py-8">
-          <div className="text-center py-12">
-            <BookOpen className="w-16 h-16 mx-auto text-muted mb-4 animate-pulse" />
-            <p className="text-muted-foreground">Loading books...</p>
-          </div>
-        </main>
-      </div>
-    );
-  }
   return (
     <div className="min-h-screen bg-background">
       <Navigation />
@@ -138,6 +144,28 @@ const Books = () => {
                       onChange={(e) => setFormData({ ...formData, author: e.target.value })}
                       required
                     />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="addedBy">Your Name</Label>
+                    <Input
+                      id="addedBy"
+                      value={formData.addedBy}
+                      onChange={(e) => setFormData({ ...formData, addedBy: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="flex items-center space-x-2 py-2">
+                    <Checkbox
+                      id="isMember"
+                      checked={formData.isMember}
+                      onCheckedChange={(checked) => setFormData({ ...formData, isMember: checked as boolean })}
+                    />
+                    <Label
+                      htmlFor="isMember"
+                      className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                    >
+                      I am a Torc Book Club Member
+                    </Label>
                   </div>
                   <div className="grid gap-2">
                     <Label htmlFor="coverUrl">Cover URL (optional)</Label>
@@ -185,6 +213,13 @@ const Books = () => {
           </Dialog>
         </div>
 
+
+      {loading ? (
+        <div className="text-center py-12">
+            <BookOpen className="w-16 h-16 mx-auto text-muted mb-4 animate-pulse" />
+            <p className="text-muted-foreground">Loading books...</p>
+          </div>
+      ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {books.map((book) => (
             <Card key={book.id} className="overflow-hidden">
@@ -216,20 +251,28 @@ const Books = () => {
                 )}
               </CardContent>
               <CardFooter className="justify-between">
-                <p className="text-xs text-muted-foreground">by {book.addedBy}</p>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleDelete(book.id)}
-                >
-                  <Trash2 className="w-4 h-4" />
-                </Button>
+                <div className="flex items-center gap-1.5">
+                  <p className="text-xs text-muted-foreground">by {book.addedBy}</p>
+                  {book.isMember && (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-primary fill-primary/10" />
+                  )}
+                </div>
+                {admin && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleDelete(book.id)}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                )}
               </CardFooter>
             </Card>
           ))}
         </div>
+      )}
 
-        {books.length === 0 && (
+        {!loading &&books.length === 0 && (
           <div className="text-center py-12">
             <BookOpen className="w-16 h-16 mx-auto text-muted mb-4" />
             <p className="text-muted-foreground">No books yet. Add your first book!</p>
